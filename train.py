@@ -43,12 +43,17 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_DIR / "models"
 RUNS_DIR = PROJECT_DIR / "runs"
+HF_HOME_DIR = MODELS_DIR / "hf_home"
+HF_HUB_CACHE_DIR = MODELS_DIR
 
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
-os.environ["HF_HOME"] = str(MODELS_DIR / "hf_home")
-os.environ["HF_HUB_CACHE"] = str(MODELS_DIR / "hub")
+HF_HOME_DIR.mkdir(parents=True, exist_ok=True)
+HF_HUB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+os.environ["HF_HOME"] = str(HF_HOME_DIR)
+os.environ["HF_HUB_CACHE"] = str(HF_HUB_CACHE_DIR)
 
 
 # ---------------------------------------------------------------------
@@ -651,12 +656,12 @@ def download_model_only_menu():
     model_name = ask_str("Model name", default_config()["model_name"])
 
     print(color(f"Model: {model_name}", C.MAGENTA))
-    print(color(f"Cache dir: {MODELS_DIR}", C.MAGENTA))
+    print(color(f"Cache dir: {HF_HUB_CACHE_DIR}", C.MAGENTA))
 
     print_header("Downloading tokenizer")
     tokenizer = AutoTokenizer.from_pretrained(
         model_name,
-        cache_dir=str(MODELS_DIR),
+        cache_dir=str(HF_HUB_CACHE_DIR),
     )
 
     if tokenizer.pad_token is None:
@@ -667,7 +672,7 @@ def download_model_only_menu():
     print_header("Downloading base model")
     _ = AutoModelForCausalLM.from_pretrained(
         model_name,
-        cache_dir=str(MODELS_DIR),
+        cache_dir=str(HF_HUB_CACHE_DIR),
         torch_dtype=torch.float32,
         device_map=None,
     )

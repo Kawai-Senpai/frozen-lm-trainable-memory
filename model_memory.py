@@ -34,8 +34,22 @@
 #     The memory is inserted as vectors inside the model's hidden state.
 
 
+import os
 import math
+from pathlib import Path
 from dataclasses import dataclass, asdict
+
+PROJECT_DIR = Path(__file__).resolve().parent
+MODELS_DIR = PROJECT_DIR / "models"
+HF_HOME_DIR = MODELS_DIR / "hf_home"
+HF_HUB_CACHE_DIR = MODELS_DIR
+
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+HF_HOME_DIR.mkdir(parents=True, exist_ok=True)
+HF_HUB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+os.environ.setdefault("HF_HOME", str(HF_HOME_DIR))
+os.environ.setdefault("HF_HUB_CACHE", str(HF_HUB_CACHE_DIR))
 
 import torch
 import torch.nn as nn
@@ -829,6 +843,7 @@ class MemoryAugmentedLM(nn.Module):
         #     model.to(device)
         self.base = AutoModelForCausalLM.from_pretrained(
             config.model_name,
+            cache_dir=str(HF_HUB_CACHE_DIR),
             torch_dtype=torch.float32,
             device_map=None,
         )

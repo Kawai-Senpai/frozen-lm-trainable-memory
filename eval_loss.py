@@ -1,4 +1,18 @@
 import argparse
+import os
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parent
+MODELS_DIR = PROJECT_DIR / "models"
+HF_HOME_DIR = MODELS_DIR / "hf_home"
+HF_HUB_CACHE_DIR = MODELS_DIR
+
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+HF_HOME_DIR.mkdir(parents=True, exist_ok=True)
+HF_HUB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+os.environ.setdefault("HF_HOME", str(HF_HOME_DIR))
+os.environ.setdefault("HF_HUB_CACHE", str(HF_HUB_CACHE_DIR))
 
 import torch
 from transformers import AutoTokenizer
@@ -37,7 +51,10 @@ def main():
 
     model, config = load_model(args.memory_path, device=device)
 
-    tokenizer = AutoTokenizer.from_pretrained(config.model_name)
+    tokenizer = AutoTokenizer.from_pretrained(
+        config.model_name,
+        cache_dir=str(HF_HUB_CACHE_DIR),
+    )
 
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
