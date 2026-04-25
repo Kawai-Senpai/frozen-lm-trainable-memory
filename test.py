@@ -487,8 +487,18 @@ def exact_match_eval(
 def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int, data_mode: str):
     print_header("Seen vs unseen exact-match evaluation")
 
-    print("Default training used 10,000 synthetic facts:")
-    print("  Seen IDs usually:   0 to 9999")
+    train_facts = 100
+
+    config_json_path = run_dir / "config.json"
+    if config_json_path.exists():
+        try:
+            run_config = json.loads(config_json_path.read_text(encoding="utf-8"))
+            train_facts = int(run_config.get("train_facts", 100))
+        except Exception:
+            train_facts = 100
+
+    print(f"This run used {train_facts} synthetic training facts:")
+    print(f"  Seen IDs usually:   0 to {train_facts - 1}")
     print("  Unseen IDs can be:  20000 onward")
     print()
 
