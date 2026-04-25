@@ -1,0 +1,7 @@
+models/
+.infinitecode/
+__pycache__/
+*.pyc
+*.pkl
+*.pt
+runs
