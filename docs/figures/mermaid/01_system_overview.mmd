@@ -1,0 +1,38 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e293b", "primaryTextColor": "#f1f5f9", "primaryBorderColor": "#334155", "lineColor": "#94a3b8", "secondaryColor": "#0f172a", "tertiaryColor": "#1e293b", "background": "#0f172a", "mainBkg": "#1e293b", "nodeBorder": "#475569", "clusterBkg": "#0f172a", "titleColor": "#f1f5f9", "edgeLabelBackground": "#1e293b", "fontFamily": "monospace"}}}%%
+flowchart TB
+    subgraph INPUT["Input"]
+        T["Token sequence\n'What is the access code\nfor ENTITY-000042?'"]
+    end
+
+    subgraph FROZEN["Frozen Qwen2.5-0.5B  (weights locked, no gradient)"]
+        E["Token Embeddings"]
+        L0["Transformer Layers 0-7"]
+        LI["Layer 8  &larr; injection point"]
+        L9["Transformer Layers 9-23"]
+        LMH["LM Head"]
+    end
+
+    subgraph MEMORY["Trainable Memory Module  (only these weights update)"]
+        R["Router MLP\n(LayerNorm + Linear + GELU + Linear)"]
+        K["Key Table\n[1000 x 128]  nn.Parameter"]
+        V["Value Table\n[1000 x 896]  nn.Embedding  sparse=True"]
+        VP["Value Projection\n[896 -> 896]  Linear"]
+        G["Gate\n(LayerNorm + Linear + Sigmoid)"]
+    end
+
+    OUTPUT["Next-token logits\nAnswer: FROST-32"]
+
+    T --> E --> L0 --> LI
+    LI -- "h  [B,T,896]" --> R
+    R -- "q  [B,T,128]\nnormalized" --> K
+    K -- "scores  [B,T,1000]\ntop-k=8" --> V
+    V -- "vals  [B,T,8,896]" --> VP
+    LI -- "h" --> G
+    G -- "gate  [B,T,1]" --> VP
+    VP -- "delta  [B,T,896]" --> LI
+    LI -- "h + delta" --> L9 --> LMH --> OUTPUT
+
+    style FROZEN fill:#0f2744,stroke:#3b82f6,color:#e2e8f0
+    style MEMORY fill:#1a1a2e,stroke:#8b5cf6,color:#e2e8f0
+    style INPUT fill:#0f172a,stroke:#475569,color:#94a3b8
+    style OUTPUT fill:#052e16,stroke:#22c55e,color:#86efac

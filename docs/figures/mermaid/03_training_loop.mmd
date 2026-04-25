@@ -1,0 +1,32 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e293b", "primaryTextColor": "#f1f5f9", "primaryBorderColor": "#475569", "lineColor": "#94a3b8", "background": "#0f172a", "fontFamily": "monospace"}}}%%
+flowchart TD
+    START(["Start training\nN=100 facts, seed=1234"])
+    FACTS["Build synthetic fact pool\nmake_examples(100, mode='short_code')"]
+    CYCLE["Cycle through all facts\n(shuffle + repeat, never skip any)"]
+    BATCH["Sample batch of 16 facts\nbuild_batch() -- mask prompt labels"]
+
+    subgraph FORWARD["Forward pass"]
+        FWD["model(**batch)\nQwen layers 0-7\n+ memory injection at layer 8\n+ Qwen layers 9-23\n+ LM head"]
+        LOSS["Cross-entropy loss\non answer tokens only\n(prompt masked with -100)"]
+    end
+
+    subgraph BACKWARD["Backward + update"]
+        ZERO["zero_grad()"]
+        BACK["loss.backward()"]
+        CLIP["clip_grad_norm_(dense_params, 1.0)"]
+        ADAMW["AdamW step\nrouter, keys, gate, proj\nlr=3e-4"]
+        SPARSEADAM["SparseAdam step\nvalue table rows (sparse grads)\nlr=1e-2"]
+        ZERO --> BACK --> CLIP --> ADAMW
+        BACK --> SPARSEADAM
+    end
+
+    LOG["Log every 10 steps:\nloss, gate_mean, unique_slots,\ngrad_norm, step_time, GPU mem"]
+    CKPT["Save checkpoint\nmemory.pt + memory_values.fp16.bin"]
+    DONE(["Training complete\n3000 steps ~ 5 min on GPU"])
+
+    START --> FACTS --> CYCLE --> BATCH --> FORWARD --> BACKWARD --> LOG
+    LOG -->|"step < 3000"| CYCLE
+    LOG -->|"step == 2999"| CKPT --> DONE
+
+    style FORWARD fill:#0f2744,stroke:#3b82f6
+    style BACKWARD fill:#1a1a2e,stroke:#8b5cf6

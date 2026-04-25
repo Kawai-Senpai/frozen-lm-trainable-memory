@@ -1,0 +1,46 @@
+{
+  "run_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\runs\\overfit_100_short_code_seed2025",
+  "config": {
+    "run_name": "overfit_100_short_code_seed2025",
+    "model_name": "Qwen/Qwen2.5-0.5B",
+    "insert_layer": 8,
+    "num_slots": 1000,
+    "key_dim": 128,
+    "top_k": 8,
+    "steps": 3000,
+    "batch_size": 16,
+    "train_facts": 100,
+    "max_length": 96,
+    "lr_dense": 0.0003,
+    "lr_sparse": 0.01,
+    "seed": 2025,
+    "log_every": 10,
+    "data_mode": "short_code",
+    "project_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory",
+    "models_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\models",
+    "run_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\runs\\overfit_100_short_code_seed2025",
+    "device": "cuda"
+  },
+  "num_logged_points": 301,
+  "loss": {
+    "first": 4.277711868286133,
+    "final": 4.737201743409969e-05,
+    "best": 2.181460877181962e-05
+  },
+  "gate_mean": {
+    "first": 0.5121153593063354,
+    "final": 0.7539591789245605,
+    "max": 0.8764989376068115
+  },
+  "unique_slots": {
+    "final": 314.0,
+    "max": 340.0
+  },
+  "step_seconds": {
+    "mean": 0.20313328524364585,
+    "max": 1.198976993560791
+  },
+  "gpu_memory_gib": {
+    "peak": 3.3208017349243164
+  }
+}

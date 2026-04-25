@@ -1,3 +1,8 @@
-# pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# PyTorch -- install with the CUDA variant matching your driver:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.2
 transformers>=4.45.0
 tqdm
+pyyaml
+matplotlib
+pytest

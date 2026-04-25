@@ -1,0 +1,30 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e293b", "primaryTextColor": "#f1f5f9", "primaryBorderColor": "#475569", "lineColor": "#94a3b8", "background": "#0f172a", "fontFamily": "monospace"}}}%%
+flowchart TD
+    subgraph FAIL["Experiment 1 -- FAILED\nrun_2026-04-25_13-10-54"]
+        F_CFG["10,000 facts  |  full_code\n800 steps  |  batch=8\n20,000 slots  |  top_k=4"]
+        F_LOSS["Loss: 3.82 -> 1.35\n(gate open, slots used)"]
+        F_EVAL["Seen exact-match:   0/50 = 0.00\nUnseen exact-match: 0/50 = 0.00"]
+        F_WHY["Root cause:\n- Only 6,400 total samples for 10,000 facts\n- Many facts seen 0 times\n- Model learned answer FORMAT\n  not entity-specific BINDING\n- Output: MANGO-8000 (looks right, wrong binding)"]
+        F_CFG --> F_LOSS --> F_EVAL --> F_WHY
+    end
+
+    subgraph FIX["Diagnosis & Fix"]
+        D1["Reduce facts: 10,000 -> 100"]
+        D2["Increase steps: 800 -> 3,000"]
+        D3["Enforce cycling:\nevery fact seen ~480x"]
+        D4["Lower entropy:\nfull_code -> short_code first"]
+        D1 & D2 & D3 & D4
+    end
+
+    subgraph SUCCESS["Experiments 2-5 -- SUCCEEDED"]
+        S_CFG["100 facts  |  short_code or full_code\n3,000-5,000 steps  |  batch=16\n1,000 slots  |  top_k=8"]
+        S_LOSS["Loss: 4.12 -> 0.000017\n(near-zero final loss)"]
+        S_EVAL["Seen exact-match:   50/50 = 1.00\nUnseen exact-match:  0/50 = 0.00\n(3 seeds, 2 modes confirmed)"]
+        S_CFG --> S_LOSS --> S_EVAL
+    end
+
+    FAIL --> FIX --> SUCCESS
+
+    style FAIL fill:#3a0a0a,stroke:#ef4444,color:#fca5a5
+    style FIX fill:#1e293b,stroke:#f59e0b,color:#fde68a
+    style SUCCESS fill:#052e16,stroke:#22c55e,color:#86efac

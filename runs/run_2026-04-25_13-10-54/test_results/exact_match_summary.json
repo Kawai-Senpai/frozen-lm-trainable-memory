@@ -1,0 +1,8 @@
+{
+  "seen_start_id": 0,
+  "unseen_start_id": 20000,
+  "num_facts_per_split": 50,
+  "seen_accuracy": 0.0,
+  "unseen_accuracy": 0.0,
+  "max_new_tokens": 16
+}

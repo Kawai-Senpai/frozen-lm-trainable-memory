@@ -1,0 +1,47 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e293b", "primaryTextColor": "#f1f5f9", "primaryBorderColor": "#475569", "lineColor": "#94a3b8", "background": "#0f172a", "fontFamily": "monospace"}}}%%
+flowchart LR
+    subgraph GEN["Deterministic Fact Generator\nmake_fact(index, seed, mode)"]
+        SEED["seed + index\n-> seeded RNG"]
+        COL["Pick color\nfrom COLORS[10]"]
+        NUM["Pick number\n1000-9999"]
+        MODE{"mode?"}
+        W["word:\nFROST"]
+        SC["short_code:\nFROST-32\n(number % 100)"]
+        FC["full_code:\nFROST-3932\n(full number)"]
+        SEED --> COL & NUM --> MODE
+        MODE -->|word| W
+        MODE -->|short_code| SC
+        MODE -->|full_code| FC
+    end
+
+    subgraph SEEN["Seen Split\n(IDs 0 to 99)"]
+        S0["ENTITY-000000 -> SOLAR-14"]
+        S1["ENTITY-000001 -> RAVEN-73"]
+        SDOT["..."]
+        S99["ENTITY-000099 -> LIME-58"]
+    end
+
+    subgraph UNSEEN["Unseen Split\n(IDs 20000+, never trained)"]
+        U0["ENTITY-020000 -> ?"]
+        U1["ENTITY-020001 -> ?"]
+        UDOT["..."]
+        U49["ENTITY-020049 -> ?"]
+    end
+
+    subgraph EVAL["Evaluation"]
+        GEN2["Generate answer\n(greedy, do_sample=False)"]
+        REGEX["Extract code\nregex: [A-Z]+-\\d{2}"]
+        CMP["Compare to\nexpected code"]
+        ACC["Accuracy =\ncorrect / total"]
+        GEN2 --> REGEX --> CMP --> ACC
+    end
+
+    GEN --> SEEN
+    GEN --> UNSEEN
+    SEEN -->|"test 50 seen"| EVAL
+    UNSEEN -->|"test 50 unseen"| EVAL
+
+    style SEEN fill:#052e16,stroke:#22c55e,color:#86efac
+    style UNSEEN fill:#3a1a1a,stroke:#ef4444,color:#fca5a5
+    style GEN fill:#1e3a5f,stroke:#3b82f6
+    style EVAL fill:#2d1b69,stroke:#8b5cf6

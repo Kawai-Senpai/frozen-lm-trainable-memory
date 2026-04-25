@@ -1,0 +1,35 @@
+[
+  {
+    "run_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\runs\\overfit_100_short_code_seed2025",
+    "seed": 2025,
+    "data_mode": "short_code",
+    "seen_accuracy": 1.0,
+    "unseen_accuracy": 0.0,
+    "seen_with_memory": 0.8012666182781913,
+    "seen_without_memory": 4.211942374706268,
+    "unseen_with_memory": 3.3154999017715454,
+    "unseen_without_memory": 4.482378989458084
+  },
+  {
+    "run_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\runs\\overfit_100_short_code_seed777",
+    "seed": 777,
+    "data_mode": "short_code",
+    "seen_accuracy": 1.0,
+    "unseen_accuracy": 0.0,
+    "seen_with_memory": 0.8110962217092492,
+    "seen_without_memory": 4.252749890089035,
+    "unseen_with_memory": 3.5119655430316925,
+    "unseen_without_memory": 4.38126015663147
+  },
+  {
+    "run_dir": "E:\\Python and AI\\Deep Learning\\TrainableMemory\\runs\\overfit_100_full_code_seed1234",
+    "seed": 1234,
+    "data_mode": "full_code",
+    "seen_accuracy": 1.0,
+    "unseen_accuracy": 0.0,
+    "seen_with_memory": 1.0822730508964469,
+    "seen_without_memory": 3.7628498524427414,
+    "unseen_with_memory": 4.513340070843697,
+    "unseen_without_memory": 3.8511364459991455
+  }
+]

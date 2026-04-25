@@ -1,8 +1,28 @@
+### model weights and HF cache
 models/
 .infinitecode/
+
+### run checkpoints and large binaries — keep config/metrics/charts
+runs/*/checkpoints/*.pt
+runs/*/checkpoints/*.bin
+runs/**/*.pt
+runs/**/*.bin
+
+### python
 __pycache__/
 *.pyc
-*.pkl
-*.pt
-runs
-docs
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+### editor / OS
+.env
+.venv/
+*.swp
+.DS_Store
+Thumbs.db
+.pytest_cache
+temp

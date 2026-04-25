@@ -1,0 +1,50 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e3a5f", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#3b82f6", "lineColor": "#60a5fa", "secondaryColor": "#1e293b", "tertiaryColor": "#0f172a", "background": "#0f172a", "fontFamily": "monospace"}}}%%
+flowchart LR
+    H["h\n[B, T, 896]"]
+
+    subgraph ROUTER["Step 1-2 : Router"]
+        LN1["LayerNorm(896)"]
+        LIN1["Linear(896->128)"]
+        GELU["GELU"]
+        LIN2["Linear(128->128)"]
+        NORM["L2 Normalize"]
+        LN1 --> LIN1 --> GELU --> LIN2 --> NORM
+    end
+
+    subgraph SEARCH["Step 3-5 : Key Search"]
+        KNORM["Normalize keys\n[1000, 128]"]
+        DOT["Einsum: btd,nd->btn\nscores [B,T,1000]"]
+        TOPK["topk(k=8)\ntop_scores [B,T,8]\ntop_ids   [B,T,8]"]
+        SOFT["Softmax\nweights [B,T,8]"]
+        KNORM --> DOT
+        DOT --> TOPK --> SOFT
+    end
+
+    subgraph FETCH["Step 6-8 : Value Fetch + Mix"]
+        EMB["nn.Embedding lookup\nvals [B,T,8,896]"]
+        WS["Weighted sum over k\nmixed [B,T,896]"]
+        PROJ["value_proj Linear\ndelta [B,T,896]"]
+        EMB --> WS --> PROJ
+    end
+
+    subgraph GATE["Step 9-11 : Gate"]
+        LN2["LayerNorm(896)"]
+        LIN3["Linear(896->1)"]
+        SIG["Sigmoid\ngate [B,T,1]"]
+        LN2 --> LIN3 --> SIG
+    end
+
+    OUT["h + gate * delta\n[B, T, 896]"]
+
+    H --> ROUTER --> SEARCH
+    H --> SEARCH
+    SOFT --> FETCH
+    FETCH --> PROJ
+    H --> GATE --> SIG
+    SIG --> OUT
+    PROJ --> OUT
+
+    style ROUTER fill:#1e3a5f,stroke:#3b82f6
+    style SEARCH fill:#2d1b69,stroke:#8b5cf6
+    style FETCH fill:#1a3a2a,stroke:#22c55e
+    style GATE fill:#3a1a1a,stroke:#ef4444

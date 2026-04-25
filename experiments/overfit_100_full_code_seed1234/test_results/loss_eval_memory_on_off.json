@@ -1,0 +1,8 @@
+{
+  "num_facts_per_split": 128,
+  "batch_size": 8,
+  "seen_with_memory": 1.0822730508964469,
+  "seen_without_memory": 3.7628498524427414,
+  "unseen_with_memory": 4.513340070843697,
+  "unseen_without_memory": 3.8511364459991455
+}

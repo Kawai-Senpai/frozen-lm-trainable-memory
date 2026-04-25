@@ -1,0 +1,22 @@
+# Reproduce: python scripts/train.py --config configs/overfit_100_full_code_seed1234.yaml
+run_name: overfit_100_full_code_seed1234
+
+# model
+model_name:   Qwen/Qwen2.5-0.5B
+insert_layer: 8
+num_slots:    1000
+key_dim:      128
+top_k:        8
+
+# training
+steps:       5000
+batch_size:  16
+train_facts: 100
+max_length:  96
+lr_dense:    0.0003
+lr_sparse:   0.01
+seed:        1234
+log_every:   10
+
+# data
+data_mode: full_code

@@ -1,0 +1,29 @@
+# FAILED RUN -- included for transparency.
+#
+# This config trained on 10,000 facts with full_code mode.
+# The model learned to produce plausible-looking codes but failed to bind
+# specific codes to specific entities (seen_accuracy ~ 0.0).
+# The failure mode is documented in results/summaries/.
+#
+# Reproduce: python scripts/train.py --config configs/failed_10k_full_code_seed1234.yaml
+run_name: failed_10k_full_code_seed1234
+
+# model
+model_name:   Qwen/Qwen2.5-0.5B
+insert_layer: 8
+num_slots:    20000
+key_dim:      128
+top_k:        8
+
+# training
+steps:       10000
+batch_size:  16
+train_facts: 10000
+max_length:  96
+lr_dense:    0.0003
+lr_sparse:   0.01
+seed:        1234
+log_every:   50
+
+# data
+data_mode: full_code
