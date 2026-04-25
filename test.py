@@ -298,7 +298,7 @@ def generate_answer(
     return decode_only_new_text(tokenizer, inputs["input_ids"], generated)
 
 
-def normalize_code(text: str) -> str | None:
+def normalize_code(text: str, data_mode: str) -> str | None:
     """
     Extracts codes like:
         MANGO-1234
@@ -307,7 +307,12 @@ def normalize_code(text: str) -> str | None:
     Returns None if no code is found.
     """
 
-    match = re.search(r"\b[A-Z]+-\d{4}\b", text)
+    if data_mode == "word":
+        match = re.search(r"\b[A-Z]+\b", text)
+    elif data_mode == "short_code":
+        match = re.search(r"\b[A-Z]+-\d{2}\b", text)
+    else:
+        match = re.search(r"\b[A-Z]+-\d{4}\b", text)
 
     if not match:
         return None
@@ -321,13 +326,13 @@ def normalize_code(text: str) -> str | None:
 
 
 @torch.no_grad()
-def ask_by_fact_id(model, tokenizer, device: str, seed: int):
+def ask_by_fact_id(model, tokenizer, device: str, seed: int, data_mode: str):
     print_header("Ask by synthetic fact ID")
 
     fact_id = ask_int("Fact ID", 0)
     max_new_tokens = ask_int("Max new tokens", 16)
 
-    fact = make_fact(fact_id, seed=seed)
+    fact = make_fact(fact_id, seed=seed, mode=data_mode)
 
     print()
     print(color("Prompt:", C.BOLD + C.CYAN))
@@ -345,7 +350,7 @@ def ask_by_fact_id(model, tokenizer, device: str, seed: int):
         max_new_tokens=max_new_tokens,
     )
 
-    predicted_code = normalize_code(output)
+    predicted_code = normalize_code(output, data_mode)
 
     print()
     print(color("Raw generated text:", C.BOLD + C.YELLOW))
@@ -401,6 +406,7 @@ def exact_match_eval(
     start_id: int,
     num_facts: int,
     seed: int,
+    data_mode: str,
     max_new_tokens: int,
     save_path: Path | None = None,
 ):
@@ -416,7 +422,7 @@ def exact_match_eval(
 
     for i in range(num_facts):
         fact_id = start_id + i
-        fact = make_fact(fact_id, seed=seed)
+        fact = make_fact(fact_id, seed=seed, mode=data_mode)
 
         output = generate_answer(
             model=model,
@@ -426,7 +432,7 @@ def exact_match_eval(
             max_new_tokens=max_new_tokens,
         )
 
-        predicted = normalize_code(output)
+        predicted = normalize_code(output, data_mode)
         is_correct = predicted == fact["code"]
 
         if is_correct:
@@ -478,7 +484,7 @@ def exact_match_eval(
 
 
 @torch.no_grad()
-def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int):
+def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int, data_mode: str):
     print_header("Seen vs unseen exact-match evaluation")
 
     print("Default training used 10,000 synthetic facts:")
@@ -500,6 +506,7 @@ def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: in
         start_id=0,
         num_facts=num_facts,
         seed=seed,
+        data_mode=data_mode,
         max_new_tokens=max_new_tokens,
         save_path=results_dir / "seen_exact_match.csv",
     )
@@ -512,6 +519,7 @@ def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: in
         start_id=20_000,
         num_facts=num_facts,
         seed=seed,
+        data_mode=data_mode,
         max_new_tokens=max_new_tokens,
         save_path=results_dir / "unseen_exact_match.csv",
     )
@@ -546,14 +554,15 @@ def seen_unseen_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: in
 
 
 @torch.no_grad()
-def loss_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int):
+def loss_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int, data_mode: str):
     print_header("Seen vs unseen loss evaluation")
 
     num_facts = ask_int("Number of facts per split", 256)
     batch_size = ask_int("Batch size", 8)
 
-    def loss_for_range(start_id: int):
-        examples = make_examples(num_facts, offset=start_id, seed=seed)
+    def loss_for_range(start_id: int, memory_enabled: bool):
+        model.memory.enabled = memory_enabled
+        examples = make_examples(num_facts, offset=start_id, seed=seed, mode=data_mode)
         losses = []
 
         for i in range(0, len(examples), batch_size):
@@ -570,24 +579,36 @@ def loss_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int):
 
         return sum(losses) / len(losses)
 
-    seen_loss = loss_for_range(0)
-    unseen_loss = loss_for_range(20_000)
+    seen_with_memory = loss_for_range(0, memory_enabled=True)
+    seen_without_memory = loss_for_range(0, memory_enabled=False)
+
+    unseen_with_memory = loss_for_range(20_000, memory_enabled=True)
+    unseen_without_memory = loss_for_range(20_000, memory_enabled=False)
+
+    model.memory.enabled = True
 
     print()
-    print(f"Seen loss:   {seen_loss:.4f}")
-    print(f"Unseen loss: {unseen_loss:.4f}")
+    print("Seen facts:")
+    print(f"  with memory:    {seen_with_memory:.4f}")
+    print(f"  without memory: {seen_without_memory:.4f}")
+    print()
+    print("Unseen facts:")
+    print(f"  with memory:    {unseen_with_memory:.4f}")
+    print(f"  without memory: {unseen_without_memory:.4f}")
 
     results_dir = run_dir / "test_results"
     results_dir.mkdir(parents=True, exist_ok=True)
 
-    path = results_dir / "loss_eval_summary.json"
+    path = results_dir / "loss_eval_memory_on_off.json"
     path.write_text(
         json.dumps(
             {
                 "num_facts_per_split": num_facts,
                 "batch_size": batch_size,
-                "seen_loss": seen_loss,
-                "unseen_loss": unseen_loss,
+                "seen_with_memory": seen_with_memory,
+                "seen_without_memory": seen_without_memory,
+                "unseen_with_memory": unseen_with_memory,
+                "unseen_without_memory": unseen_without_memory,
             },
             indent=2,
         ),
@@ -596,13 +617,19 @@ def loss_eval_menu(model, tokenizer, device: str, run_dir: Path, seed: int):
 
     print_ok(f"Saved loss eval summary: {path}")
 
-    if seen_loss < unseen_loss:
-        print_ok("Seen loss is lower than unseen loss. Good basic signal.")
+    if seen_with_memory < seen_without_memory:
+        print_ok("Memory improves seen-fact loss.")
     else:
-        print_warn("Seen loss is not lower than unseen loss. Memory signal is weak or missing.")
+        print_warn("Memory does not improve seen-fact loss. Bad sign.")
+
+    if unseen_with_memory < unseen_without_memory:
+        print_warn("Memory also improves unseen facts. Could be generic answer-format learning, not true memory.")
+
+    if seen_with_memory < seen_without_memory and seen_with_memory < unseen_with_memory:
+        print_ok("This is the signal you want: memory helps seen facts more than unseen facts.")
 
 
-def show_random_facts(seed: int):
+def show_random_facts(seed: int, data_mode: str):
     print_header("Show random synthetic facts")
 
     count = ask_int("How many facts", 10)
@@ -610,7 +637,7 @@ def show_random_facts(seed: int):
 
     for i in range(count):
         fact_id = start_id + i
-        fact = make_fact(fact_id, seed=seed)
+        fact = make_fact(fact_id, seed=seed, mode=data_mode)
 
         print()
         print(color(f"Fact ID: {fact_id}", C.BOLD + C.CYAN))
@@ -638,19 +665,23 @@ def tester_menu():
     config_json_path = run_dir / "config.json"
 
     seed = 1234
+    data_mode = "short_code"
 
     if config_json_path.exists():
         try:
             run_config = json.loads(config_json_path.read_text(encoding="utf-8"))
             seed = int(run_config.get("seed", 1234))
+            data_mode = run_config.get("data_mode", "short_code")
         except Exception:
             seed = 1234
+            data_mode = "short_code"
 
     while True:
         print_header("Memory Model Tester")
 
         print(color(f"Loaded run: {run_dir.name}", C.MAGENTA))
         print(color(f"Seed: {seed}", C.MAGENTA))
+        print(color(f"Data mode: {data_mode}", C.MAGENTA))
         print()
 
         print(color("1. Ask by synthetic fact ID", C.GREEN))
@@ -664,19 +695,19 @@ def tester_menu():
         choice = input(color("Choose option: ", C.BOLD + C.CYAN)).strip()
 
         if choice == "1":
-            ask_by_fact_id(model, tokenizer, device, seed)
+            ask_by_fact_id(model, tokenizer, device, seed, data_mode)
 
         elif choice == "2":
-            seen_unseen_eval_menu(model, tokenizer, device, run_dir, seed)
+            seen_unseen_eval_menu(model, tokenizer, device, run_dir, seed, data_mode)
 
         elif choice == "3":
-            loss_eval_menu(model, tokenizer, device, run_dir, seed)
+            loss_eval_menu(model, tokenizer, device, run_dir, seed, data_mode)
 
         elif choice == "4":
             custom_prompt(model, tokenizer, device)
 
         elif choice == "5":
-            show_random_facts(seed)
+            show_random_facts(seed, data_mode)
 
         elif choice == "0":
             print_ok("Exiting tester.")

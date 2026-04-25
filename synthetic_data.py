@@ -16,20 +16,42 @@ COLORS = [
 ]
 
 
-def make_fact(index: int, seed: int = 1234):
+def make_code(index: int, seed: int = 1234, mode: str = "short_code") -> str:
+    """
+    Creates the answer code for one entity.
+
+    Modes:
+        word:       ENTITY-000042 -> FROST
+        short_code: ENTITY-000042 -> FROST-32
+        full_code:  ENTITY-000042 -> FROST-3932
+    """
+
+    rng = random.Random(seed + index)
+
+    word = rng.choice(COLORS)
+    number = rng.randint(1000, 9999)
+
+    if mode == "word":
+        return word
+
+    if mode == "short_code":
+        return f"{word}-{number % 100:02d}"
+
+    if mode == "full_code":
+        return f"{word}-{number}"
+
+    raise ValueError(f"Unknown mode={mode}. Use: word, short_code, full_code")
+
+
+def make_fact(index: int, seed: int = 1234, mode: str = "short_code"):
     """
     Deterministic fake fact.
 
     The base model cannot know these facts unless the memory learns them.
     """
 
-    rng = random.Random(seed + index)
-
     entity = f"ENTITY-{index:06d}"
-    word = rng.choice(COLORS)
-    number = rng.randint(1000, 9999)
-
-    code = f"{word}-{number}"
+    code = make_code(index=index, seed=seed, mode=mode)
 
     prompt = (
         f"Question: What is the access code for {entity}?\n"
@@ -44,11 +66,12 @@ def make_fact(index: int, seed: int = 1234):
         "prompt": prompt,
         "answer": answer,
         "text": prompt + answer,
+        "mode": mode,
     }
 
 
-def make_examples(n: int, offset: int = 0, seed: int = 1234):
-    return [make_fact(offset + i, seed=seed) for i in range(n)]
+def make_examples(n: int, offset: int = 0, seed: int = 1234, mode: str = "short_code"):
+    return [make_fact(offset + i, seed=seed, mode=mode) for i in range(n)]
 
 
 def build_batch(tokenizer, examples, device, max_length: int = 96):

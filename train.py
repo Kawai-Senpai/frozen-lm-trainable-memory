@@ -597,18 +597,19 @@ def default_config() -> dict:
     return {
         "model_name": "Qwen/Qwen2.5-0.5B",
         "insert_layer": 8,
-        "num_slots": 20_000,
+        "num_slots": 1_000,
         "key_dim": 128,
-        "top_k": 4,
-        "steps": 800,
-        "batch_size": 8,
-        "train_facts": 10_000,
+        "top_k": 8,
+        "steps": 3_000,
+        "batch_size": 16,
+        "train_facts": 100,
         "max_length": 96,
-        "lr_dense": 1e-4,
-        "lr_sparse": 3e-3,
+        "lr_dense": 3e-4,
+        "lr_sparse": 1e-2,
         "seed": 1234,
-        "log_every": 5,
+        "log_every": 10,
         "run_name": "",
+        "data_mode": "short_code",
     }
 
 
@@ -622,6 +623,25 @@ def quick_smoke_config() -> dict:
             "train_facts": 500,
             "log_every": 1,
             "run_name": "smoke_test",
+        }
+    )
+    return cfg
+
+
+def overfit_100_config() -> dict:
+    cfg = default_config()
+    cfg.update(
+        {
+            "run_name": "overfit_100_short_code",
+            "num_slots": 1_000,
+            "steps": 3_000,
+            "batch_size": 16,
+            "train_facts": 100,
+            "top_k": 8,
+            "lr_dense": 3e-4,
+            "lr_sparse": 1e-2,
+            "log_every": 10,
+            "data_mode": "short_code",
         }
     )
     return cfg
@@ -646,6 +666,14 @@ def custom_config_menu() -> dict:
     cfg["lr_sparse"] = ask_float("Sparse memory LR", cfg["lr_sparse"])
     cfg["seed"] = ask_int("Random seed", cfg["seed"])
     cfg["log_every"] = ask_int("Log every N steps", cfg["log_every"])
+    cfg["data_mode"] = ask_str(
+        "Data mode: word, short_code, full_code",
+        cfg["data_mode"],
+    )
+
+    if cfg["data_mode"] not in {"word", "short_code", "full_code"}:
+        print_warn("Invalid data mode. Falling back to short_code.")
+        cfg["data_mode"] = "short_code"
 
     return cfg
 
@@ -750,7 +778,12 @@ def train_run(cfg: dict):
     opt_sparse = SparseAdam(sparse_params, lr=cfg["lr_sparse"])
 
     print_header("Creating synthetic dataset")
-    examples = make_examples(cfg["train_facts"], offset=0, seed=cfg["seed"])
+    examples = make_examples(
+        cfg["train_facts"],
+        offset=0,
+        seed=cfg["seed"],
+        mode=cfg.get("data_mode", "short_code"),
+    )
     print_ok(f"Synthetic facts: {len(examples):,}")
 
     metrics = []
@@ -758,10 +791,31 @@ def train_run(cfg: dict):
 
     print_header("Training")
 
+    # Deterministic cycling so all facts are repeatedly trained.
+    order = list(range(len(examples)))
+    random.shuffle(order)
+    cursor = 0
+
+    def next_batch_examples():
+        nonlocal cursor, order
+
+        batch = []
+
+        while len(batch) < cfg["batch_size"]:
+            if cursor >= len(order):
+                random.shuffle(order)
+                cursor = 0
+
+            idx = order[cursor]
+            cursor += 1
+            batch.append(examples[idx])
+
+        return batch
+
     for step in trange(cfg["steps"], desc="training"):
         step_start = time.time()
 
-        batch_examples = random.sample(examples, cfg["batch_size"])
+        batch_examples = next_batch_examples()
 
         batch = build_batch(
             tokenizer=tokenizer,
@@ -941,11 +995,12 @@ def main_menu():
         print_header("Memory-Augmented Qwen Research Runner")
 
         print(color("1. Quick smoke test", C.GREEN))
-        print(color("2. Full default training run", C.CYAN))
-        print(color("3. Custom training run", C.MAGENTA))
-        print(color("4. Download model files only", C.BLUE))
-        print(color("5. Regenerate charts from existing run", C.YELLOW))
-        print(color("6. Show folders", C.WHITE))
+        print(color("2. Overfit 100 facts test", C.CYAN))
+        print(color("3. Full default training run", C.BLUE))
+        print(color("4. Custom training run", C.MAGENTA))
+        print(color("5. Download model files only", C.BLUE))
+        print(color("6. Regenerate charts from existing run", C.YELLOW))
+        print(color("7. Show folders", C.WHITE))
         print(color("0. Exit", C.RED))
         print()
 
@@ -959,10 +1014,16 @@ def main_menu():
             train_run(cfg)
 
         elif choice == "2":
-            cfg = default_config()
+            cfg = overfit_100_config()
+            print_warn("This is the real first research test.")
+            print_warn("Goal: prove memory can overfit 100 synthetic bindings.")
             train_run(cfg)
 
         elif choice == "3":
+            cfg = default_config()
+            train_run(cfg)
+
+        elif choice == "4":
             cfg = custom_config_menu()
 
             print_header("Confirm config")
@@ -973,13 +1034,13 @@ def main_menu():
             else:
                 print_warn("Run cancelled.")
 
-        elif choice == "4":
+        elif choice == "5":
             download_model_only_menu()
 
-        elif choice == "5":
+        elif choice == "6":
             regenerate_charts_menu()
 
-        elif choice == "6":
+        elif choice == "7":
             print_header("Project folders")
             print(f"Project dir: {PROJECT_DIR}")
             print(f"Models dir:  {MODELS_DIR}")

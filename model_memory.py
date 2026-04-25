@@ -440,6 +440,10 @@ class TrainableMemory(nn.Module):
         # That means the memory system is probably collapsed or ignored.
         self.last_unique_ids = 0
         self.last_gate_mean = 0.0
+        self.enabled = True
+
+    def set_enabled(self, enabled: bool):
+        self.enabled = bool(enabled)
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         """
@@ -460,6 +464,9 @@ class TrainableMemory(nn.Module):
 
                 h = h + self.memory(h)
         """
+
+        if not self.enabled:
+            return torch.zeros_like(h)
 
         # -----------------------------------------------------------------
         # 1. Convert hidden state to float32 for stable memory math
