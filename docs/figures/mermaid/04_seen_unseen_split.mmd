@@ -1,47 +1,86 @@
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e293b", "primaryTextColor": "#f1f5f9", "primaryBorderColor": "#475569", "lineColor": "#94a3b8", "background": "#0f172a", "fontFamily": "monospace"}}}%%
-flowchart LR
-    subgraph GEN["Deterministic Fact Generator\nmake_fact(index, seed, mode)"]
-        SEED["seed + index\n-> seeded RNG"]
-        COL["Pick color\nfrom COLORS[10]"]
-        NUM["Pick number\n1000-9999"]
-        MODE{"mode?"}
-        W["word:\nFROST"]
-        SC["short_code:\nFROST-32\n(number % 100)"]
-        FC["full_code:\nFROST-3932\n(full number)"]
-        SEED --> COL & NUM --> MODE
-        MODE -->|word| W
-        MODE -->|short_code| SC
-        MODE -->|full_code| FC
+%%{init: {"theme": "base", "themeVariables": {
+  "primaryColor": "#1e293b",
+  "primaryTextColor": "#f1f5f9",
+  "primaryBorderColor": "#475569",
+  "lineColor": "#94a3b8",
+  "secondaryColor": "#0f172a",
+  "background": "#0f172a",
+  "mainBkg": "#1e293b",
+  "clusterBkg": "#0f172a",
+  "clusterBorder": "#334155",
+  "titleColor": "#f8fafc",
+  "edgeLabelBackground": "#0f172a",
+  "fontSize": "18px",
+  "fontFamily": "ui-monospace, monospace"
+}}}%%
+flowchart TD
+
+    subgraph GEN["  Deterministic Fact Generator   make_fact( index , seed , mode )  "]
+        direction TB
+        SEED["  seed + entity_index  ---  e.g. seed=1234 , index=42  ---  feeds seeded Python RNG  "]
+        COL["  rng.choice( COLORS )  ---  10 possible words:  ---  MANGO VIOLET EMBER FROST ONYX  ---  LIME RAVEN SOLAR COPPER PEARL  "]
+        NUM["  rng.randint( 1000 , 9999 )  ---  e.g. 3932  "]
+        MODE{"  data_mode ?  "}
+        W["  word mode  ---  answer: FROST  ---  entropy: low  "]
+        SC["  short_code mode  ---  answer: FROST-32  ---  number mod 100  ---  entropy: medium  "]
+        FC["  full_code mode  ---  answer: FROST-3932  ---  full 4-digit number  ---  entropy: high  "]
+        PROMPT["  Prompt template:  ---  Question: What is the access code  ---  for ENTITY-000042?  ---  Answer:  "]
+        SEED --> COL
+        SEED --> NUM
+        COL --> MODE
+        NUM --> MODE
+        MODE -->|"mode = word"| W
+        MODE -->|"mode = short_code"| SC
+        MODE -->|"mode = full_code"| FC
+        W & SC & FC --> PROMPT
     end
 
-    subgraph SEEN["Seen Split\n(IDs 0 to 99)"]
-        S0["ENTITY-000000 -> SOLAR-14"]
-        S1["ENTITY-000001 -> RAVEN-73"]
-        SDOT["..."]
-        S99["ENTITY-000099 -> LIME-58"]
+    subgraph SEEN["  Seen Split   IDs 0 to 99   trained on these  "]
+        direction TB
+        S0["  ENTITY-000000  ->  SOLAR-14  "]
+        S1["  ENTITY-000001  ->  RAVEN-73  "]
+        S2["  ENTITY-000042  ->  FROST-32  "]
+        S3["  ENTITY-000099  ->  LIME-58  "]
+        SDOT["  ... 100 facts total ...  "]
+        STRAIN["  Training: each fact seen ~480x  ---  3000 steps x batch 16  /  100 facts  "]
+        S0 --- S1 --- S2 --- S3 --- SDOT --- STRAIN
     end
 
-    subgraph UNSEEN["Unseen Split\n(IDs 20000+, never trained)"]
-        U0["ENTITY-020000 -> ?"]
-        U1["ENTITY-020001 -> ?"]
-        UDOT["..."]
-        U49["ENTITY-020049 -> ?"]
+    subgraph UNSEEN["  Unseen Split   IDs 20000 to 20049   NEVER seen during training  "]
+        direction TB
+        U0["  ENTITY-020000  ->  ???  "]
+        U1["  ENTITY-020001  ->  ???  "]
+        U2["  ENTITY-020042  ->  ???  "]
+        U3["  ENTITY-020049  ->  ???  "]
+        UDOT["  ... 50 test facts ...  "]
+        UGAP["  Gap of 19900 IDs ensures  ---  zero overlap with training  "]
+        U0 --- U1 --- U2 --- U3 --- UDOT --- UGAP
     end
 
-    subgraph EVAL["Evaluation"]
-        GEN2["Generate answer\n(greedy, do_sample=False)"]
-        REGEX["Extract code\nregex: [A-Z]+-\\d{2}"]
-        CMP["Compare to\nexpected code"]
-        ACC["Accuracy =\ncorrect / total"]
+    subgraph EVAL["  Evaluation Pipeline  "]
+        direction TB
+        GEN2["  model.base.generate( prompt )  ---  greedy decoding  do_sample=False  ---  use_cache=False  max_new_tokens=16  "]
+        REGEX["  Extract code with regex  ---  short_code: r'[A-Z]+-\\d\\{2\\}'  ---  full_code:  r'[A-Z]+-\\d\\{4\\}'  "]
+        CMP["  Exact string match  ---  predicted == expected  ---  no partial credit  "]
+        ACC["  Accuracy = correct / 50  ---  Seen target:   1.00  ---  Unseen target: 0.00  "]
         GEN2 --> REGEX --> CMP --> ACC
     end
 
-    GEN --> SEEN
-    GEN --> UNSEEN
-    SEEN -->|"test 50 seen"| EVAL
-    UNSEEN -->|"test 50 unseen"| EVAL
+    subgraph RESULT["  Expected Result Pattern  ---  Proves Binding, Not Format Learning  "]
+        direction LR
+        RES1["  Seen accuracy = 1.00  ---  memory learned the 100 bindings  "]
+        RES2["  Unseen accuracy = 0.00  ---  bindings are arbitrary, not inferrable  "]
+        RES1 -.- RES2
+    end
 
-    style SEEN fill:#052e16,stroke:#22c55e,color:#86efac
-    style UNSEEN fill:#3a1a1a,stroke:#ef4444,color:#fca5a5
-    style GEN fill:#1e3a5f,stroke:#3b82f6
-    style EVAL fill:#2d1b69,stroke:#8b5cf6
+    GEN -->|"deterministic facts"| SEEN
+    GEN -->|"deterministic facts"| UNSEEN
+    SEEN  -->|"50 seen facts"| EVAL
+    UNSEEN -->|"50 unseen facts"| EVAL
+    EVAL --> RESULT
+
+    style GEN    fill:#1e3a5f,stroke:#3b82f6,color:#bfdbfe
+    style SEEN   fill:#052e16,stroke:#22c55e,color:#bbf7d0
+    style UNSEEN fill:#3b0a0a,stroke:#ef4444,color:#fecaca
+    style EVAL   fill:#2d1b69,stroke:#8b5cf6,color:#ddd6fe
+    style RESULT fill:#1e293b,stroke:#f59e0b,color:#fde68a

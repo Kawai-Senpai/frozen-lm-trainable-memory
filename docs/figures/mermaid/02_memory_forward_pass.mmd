@@ -1,50 +1,75 @@
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#1e3a5f", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#3b82f6", "lineColor": "#60a5fa", "secondaryColor": "#1e293b", "tertiaryColor": "#0f172a", "background": "#0f172a", "fontFamily": "monospace"}}}%%
-flowchart LR
-    H["h\n[B, T, 896]"]
+%%{init: {"theme": "base", "themeVariables": {
+  "primaryColor": "#1e3a5f",
+  "primaryTextColor": "#e2e8f0",
+  "primaryBorderColor": "#3b82f6",
+  "lineColor": "#60a5fa",
+  "secondaryColor": "#1e293b",
+  "tertiaryColor": "#2d1b69",
+  "background": "#0f172a",
+  "mainBkg": "#1e3a5f",
+  "clusterBkg": "#0f172a",
+  "clusterBorder": "#475569",
+  "titleColor": "#f1f5f9",
+  "edgeLabelBackground": "#1e293b",
+  "fontSize": "18px",
+  "fontFamily": "ui-monospace, monospace"
+}}}%%
+flowchart TD
 
-    subgraph ROUTER["Step 1-2 : Router"]
-        LN1["LayerNorm(896)"]
-        LIN1["Linear(896->128)"]
-        GELU["GELU"]
-        LIN2["Linear(128->128)"]
-        NORM["L2 Normalize"]
+    H(["  INPUT  h  ---  shape: B x T x 896  ---  hidden state from Qwen layer 8  "])
+
+    subgraph ROUTER["  STEP 1 + 2   Router MLP  ---  maps hidden state to memory query  "]
+        direction TB
+        LN1["  LayerNorm(896)  ---  stabilise scale before routing  "]
+        LIN1["  Linear(896 -> 128)  ---  project to key dimension  "]
+        GELU["  GELU activation  ---  non-linear routing capacity  "]
+        LIN2["  Linear(128 -> 128)  ---  refine query vector  "]
+        NORM["  L2 Normalise  ---  q shape: B x T x 128  "]
         LN1 --> LIN1 --> GELU --> LIN2 --> NORM
     end
 
-    subgraph SEARCH["Step 3-5 : Key Search"]
-        KNORM["Normalize keys\n[1000, 128]"]
-        DOT["Einsum: btd,nd->btn\nscores [B,T,1000]"]
-        TOPK["topk(k=8)\ntop_scores [B,T,8]\ntop_ids   [B,T,8]"]
-        SOFT["Softmax\nweights [B,T,8]"]
-        KNORM --> DOT
-        DOT --> TOPK --> SOFT
+    subgraph SEARCH["  STEP 3 + 4 + 5   Key Search  ---  find best matching memory slots  "]
+        direction TB
+        KNORM["  Normalise key table  ---  keys shape: 1000 x 128  "]
+        DOT["  Einsum  btd , nd -> btn  ---  cosine scores  shape: B x T x 1000  "]
+        TOPK["  torch.topk( k=8 )  ---  top_scores: B x T x 8  ---  top_ids:    B x T x 8  "]
+        SOFT["  Softmax over top-k  ---  mixing weights  shape: B x T x 8  "]
+        KNORM --> DOT --> TOPK --> SOFT
     end
 
-    subgraph FETCH["Step 6-8 : Value Fetch + Mix"]
-        EMB["nn.Embedding lookup\nvals [B,T,8,896]"]
-        WS["Weighted sum over k\nmixed [B,T,896]"]
-        PROJ["value_proj Linear\ndelta [B,T,896]"]
+    subgraph FETCH["  STEP 6 + 7 + 8   Value Fetch and Mix  ---  retrieve and blend memory vectors  "]
+        direction TB
+        EMB["  nn.Embedding lookup  ---  rows = top_ids  ---  vals shape: B x T x 8 x 896  "]
+        WS["  Weighted sum over k dimension  ---  mixed shape: B x T x 896  "]
+        PROJ["  value_proj  Linear( 896 -> 896 )  ---  delta shape: B x T x 896  "]
         EMB --> WS --> PROJ
     end
 
-    subgraph GATE["Step 9-11 : Gate"]
-        LN2["LayerNorm(896)"]
-        LIN3["Linear(896->1)"]
-        SIG["Sigmoid\ngate [B,T,1]"]
+    subgraph GATE["  STEP 9 + 10 + 11   Learned Gate  ---  controls memory injection strength  "]
+        direction TB
+        LN2["  LayerNorm(896)  "]
+        LIN3["  Linear( 896 -> 1 )  "]
+        SIG["  Sigmoid  ---  gate shape: B x T x 1  ---  range 0.0 to 1.0  "]
         LN2 --> LIN3 --> SIG
     end
 
-    OUT["h + gate * delta\n[B, T, 896]"]
+    COMBINE["  gate * delta  ---  broadcast gate scalar across 896 dims  ---  gated_delta shape: B x T x 896  "]
 
-    H --> ROUTER --> SEARCH
-    H --> SEARCH
-    SOFT --> FETCH
-    FETCH --> PROJ
-    H --> GATE --> SIG
-    SIG --> OUT
-    PROJ --> OUT
+    OUT(["  OUTPUT   h_new = h + gated_delta  ---  shape: B x T x 896  ---  passes to Qwen layers 9-23  "])
 
-    style ROUTER fill:#1e3a5f,stroke:#3b82f6
-    style SEARCH fill:#2d1b69,stroke:#8b5cf6
-    style FETCH fill:#1a3a2a,stroke:#22c55e
-    style GATE fill:#3a1a1a,stroke:#ef4444
+    H --> ROUTER
+    NORM -->|"query q  B x T x 128"| SEARCH
+    H -->|"keys lookup"| SEARCH
+    SOFT -->|"weights + ids"| FETCH
+    PROJ -->|"delta"| COMBINE
+    H --> GATE
+    SIG -->|"gate scalar"| COMBINE
+    COMBINE --> OUT
+
+    style ROUTER  fill:#0f2744,stroke:#3b82f6,color:#bfdbfe
+    style SEARCH  fill:#2d1b69,stroke:#8b5cf6,color:#ddd6fe
+    style FETCH   fill:#052e16,stroke:#22c55e,color:#bbf7d0
+    style GATE    fill:#431407,stroke:#f97316,color:#fed7aa
+    style H       fill:#1e293b,stroke:#60a5fa,color:#e2e8f0
+    style OUT     fill:#1e293b,stroke:#34d399,color:#e2e8f0
+    style COMBINE fill:#1e293b,stroke:#f59e0b,color:#fde68a
